@@ -1,0 +1,34 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{\baselineskip}
+
+\noindent This final year project presents the design and development of
+\textbf{CentraleGuard}, a cloud-native supervision platform for industrial
+equipment (compressors, robotic arms, presses) built on a microservices
+architecture. The platform replaces classic fixed-threshold alarm logic with
+AI-based anomaly detection, in line with a predictive-maintenance approach.
+
+\noindent The system is composed of \textbf{Spring Boot} microservices
+(telemetry, equipment command, API gateway), fronted by a \textbf{Spring
+Cloud Gateway} embedding a custom token-bucket rate limiter and a
+\textbf{Resilience4j} circuit breaker. Sensor readings are streamed
+asynchronously through \textbf{Apache Kafka} (KRaft mode) to a Python
+(\textbf{FastAPI}) service that applies an \textbf{Isolation Forest} model
+trained on real data collected live from the stream, and persists the
+results into \textbf{TimescaleDB}.
+
+\noindent All components are containerized with \textbf{Docker} and
+orchestrated via \textbf{Docker Compose}, with service discovery
+(\textbf{Eureka}) and centralized configuration (\textbf{Spring Cloud
+Config}). An automated \textbf{CI/CD} pipeline built with \textbf{Jenkins}
+integrates code-quality analysis through \textbf{SonarQube}. Platform
+monitoring is provided by \textbf{Prometheus} and \textbf{Grafana}, with
+dashboards tracking request traffic, circuit-breaker state, and detected
+anomaly counts.
+
+\noindent \textbf{Keywords:} microservices, predictive maintenance, anomaly
+detection, Isolation Forest, Apache Kafka, Spring Boot, Resilience4j,
+Docker, Jenkins, SonarQube, Prometheus, Grafana, TimescaleDB.
+\newpage

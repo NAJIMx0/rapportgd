@@ -1,0 +1,46 @@
+\chapter*{Introduction Générale}
+\addcontentsline{toc}{chapter}{Introduction Générale}
+
+\vspace{0.5cm}
+\setlength{\parskip}{0.45cm}
+\setlength{\parindent}{0pt}
+
+Dans un environnement industriel de plus en plus automatisé, la disponibilité
+et la fiabilité des équipements de production constituent un enjeu majeur de
+compétitivité. Les arrêts non planifiés de machines telles que les
+compresseurs, les bras robotisés ou les presses entraînent des pertes de
+production directes et des coûts de maintenance corrective élevés. Les
+approches classiques de supervision, fondées sur des seuils d'alarme fixes,
+montrent rapidement leurs limites : elles ne détectent les défaillances
+qu'une fois le seuil dépassé, sans capacité d'anticipation, et génèrent de
+nombreuses fausses alertes lorsque les conditions d'exploitation varient.
+
+Face à ce constat, la maintenance prédictive, appuyée sur l'analyse de
+données de capteurs en temps réel et sur des modèles d'apprentissage
+automatique, s'impose progressivement comme une alternative permettant de
+détecter les signes avant-coureurs d'une anomalie avant qu'elle ne se
+transforme en panne.
+
+C'est dans ce contexte que s'inscrit le présent projet de fin d'études,
+intitulé \textbf{CentraleGuard}. Il consiste à concevoir et développer une
+plateforme cloud-native de supervision d'équipements industriels intégrant
+une détection d'anomalies par intelligence artificielle, en remplacement
+d'une logique d'alarme à seuils fixes. La plateforme simule un environnement
+de production composé d'équipements hétérogènes, collecte en continu leurs
+données de fonctionnement, les achemine à travers une architecture
+microservices résiliente, puis les analyse au moyen d'un modèle de détection
+d'anomalies entraîné sur des données réelles.
+
+Le projet a été mené dans une logique d'apprentissage approfondi : chaque
+composant technique a été construit et compris pas à pas, avec un souci
+particulier de rigueur, notamment sur la distinction entre une détection
+d'anomalies réellement fondée sur l'apprentissage automatique et une simple
+règle statistique.
+
+Le présent mémoire est structuré en trois chapitres. Le premier chapitre
+présente le contexte général du projet, l'organisme d'accueil, la
+problématique et la solution proposée. Le deuxième chapitre est consacré à
+l'analyse des besoins et à la conception du système, à travers la
+modélisation UML et la définition de l'architecture technique retenue.
+Enfin, le troisième chapitre décrit la réalisation de la solution, les choix
+technologiques, les difficultés rencontrées ainsi que les résultats obtenus.

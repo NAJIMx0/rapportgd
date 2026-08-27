@@ -1,0 +1,271 @@
+% ============================================================
+%  Chapitre 2 : Analyse et Conception
+% ============================================================
+\chapter{Analyse et Conception}
+
+\vspace{0.5cm}
+\setlength{\parskip}{0.4cm}
+\setlength{\parindent}{0pt}
+
+% ============================================================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+% ============================================================
+
+Ce chapitre est consacré à l'analyse et à la conception de la plateforme
+CentraleGuard. Il vise à définir les besoins fonctionnels et non
+fonctionnels du système, à identifier les acteurs impliqués ainsi qu'à
+modéliser leurs interactions avec la plateforme. Une modélisation UML
+complète l'analyse fonctionnelle, à travers les diagrammes de cas
+d'utilisation, de séquence et de classes, avant que l'architecture
+technique retenue ne soit détaillée.
+
+% ============================================================
+\section{Analyse Fonctionnelle et Non Fonctionnelle}
+% ============================================================
+
+\subsection{Vue d'ensemble du système}
+
+CentraleGuard est une plateforme cloud-native dédiée à la supervision
+d'équipements industriels et à la détection d'anomalies par intelligence
+artificielle. Elle couvre l'ensemble de la chaîne : simulation des relevés
+de capteurs, transport résilient des données, détection d'anomalies,
+persistance et supervision opérationnelle.
+
+\subsection{Identification et définition des acteurs}
+
+Trois acteurs principaux interagissent avec la plateforme.
+
+\textbf{L'ingénieur de maintenance} consulte les relevés de capteurs, les
+anomalies détectées et les tableaux de bord de supervision afin
+d'anticiper les interventions de maintenance.
+
+\textbf{L'administrateur système} supervise l'état technique de la
+plateforme : disponibilité des services, état du disjoncteur, métriques
+d'infrastructure, et pilote le déploiement via la chaîne CI/CD.
+
+\textbf{Le développeur} fait évoluer les microservices, configure les
+règles de résilience et le modèle de détection d'anomalies, et exploite
+les tableaux de bord techniques (Prometheus/Grafana, SonarQube).
+
+L'\textbf{équipement industriel} (compresseur, bras robotisé, presse) est
+représenté comme un acteur secondaire au sens UML : il produit les relevés
+de capteurs consommés par le système et reçoit les commandes émises par
+celui-ci.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12cm]{usecase.png}
+  \caption{Diagramme de cas d'utilisation — Acteurs principaux de la plateforme CentraleGuard}
+  \label{fig:usecase}
+\end{figure}
+
+% ------------------------------------------------------------
+\subsection{Analyse des besoins fonctionnels}
+
+\subsubsection*{Besoins fonctionnels liés à la télémétrie}
+\begin{enumerate}
+\item \textbf{Collecter les relevés de capteurs} : le service de
+télémétrie génère en continu des relevés simulés (température, vibration,
+vitesse de rotation, pression) pour chaque équipement, horodatés et
+associés à un identifiant de machine.
+\item \textbf{Transmettre les relevés de façon résiliente} : chaque relevé
+transite par la passerelle API, protégée par un limiteur de débit et un
+disjoncteur, avant d'être publié sur le bus Kafka.
+\item \textbf{Injecter des scénarios de défaillance} : le service de
+commande d'équipement simule un taux d'échec volontaire afin de tester la
+robustesse de la chaîne face aux pannes réelles.
+\end{enumerate}
+
+\subsubsection*{Besoins fonctionnels liés à la détection d'anomalies}
+\begin{enumerate}
+\item \textbf{Entraîner un modèle de détection} : le service d'intelligence
+artificielle collecte un volume représentatif de relevés « normaux » depuis
+Kafka et entraîne un modèle \textit{Isolation Forest} sur ces données.
+\item \textbf{Classifier chaque relevé en temps réel} : chaque nouveau
+relevé consommé depuis Kafka est évalué par le modèle entraîné, qui lui
+attribue un indicateur d'anomalie.
+\item \textbf{Persister les résultats} : chaque relevé, accompagné de son
+indicateur d'anomalie, est inséré dans la base de données temporelle
+TimescaleDB.
+\end{enumerate}
+
+\subsubsection*{Besoins fonctionnels liés à la résilience de la passerelle}
+\begin{enumerate}
+\item \textbf{Limiter le débit des requêtes} : un limiteur de débit à seau
+de jetons protège le service de commande d'équipement contre les pics de
+charge.
+\item \textbf{Isoler les pannes} : un disjoncteur surveille le taux
+d'échec des appels vers le service de commande d'équipement et bascule
+automatiquement vers une réponse de repli en cas de défaillance
+persistante.
+\end{enumerate}
+
+\subsubsection*{Besoins fonctionnels liés au déploiement et à la supervision}
+\begin{enumerate}
+\item \textbf{Automatiser la construction et le déploiement} : chaque
+modification de code déclenche un pipeline CI/CD qui construit,
+déploie et analyse la qualité du code.
+\item \textbf{Superviser la plateforme} : des tableaux de bord exposent le
+trafic de la passerelle, l'état du disjoncteur et le nombre d'anomalies
+détectées par intervalle de temps.
+\end{enumerate}
+
+% ------------------------------------------------------------
+\subsection{Analyse des besoins non fonctionnels}
+
+\begin{enumerate}
+    \item \textbf{Résilience :} la chaîne de collecte doit continuer à
+    fonctionner malgré la défaillance ponctuelle d'un service aval, grâce
+    au limiteur de débit et au disjoncteur.
+
+    \item \textbf{Traçabilité :} chaque relevé de capteur et chaque
+    anomalie détectée doit être horodaté et conservé dans la base de
+    données temporelle.
+
+    \item \textbf{Portabilité :} l'ensemble des services doit pouvoir être
+    déployé de façon reproductible via conteneurisation Docker, sur tout
+    environnement compatible.
+
+    \item \textbf{Observabilité :} l'état technique de chaque composant
+    (passerelle, disjoncteur, service IA) doit être exposé sous forme de
+    métriques exploitables par Prometheus.
+
+    \item \textbf{Automatisation :} la construction, l'analyse de qualité
+    et le déploiement de chaque service doivent être entièrement
+    automatisés via le pipeline CI/CD.
+\end{enumerate}
+
+% ============================================================
+\section{Modélisation UML}
+% ============================================================
+
+Cette section présente la modélisation de la plateforme CentraleGuard à
+travers les diagrammes de cas d'utilisation, de séquence et de classes.
+
+% ============================================================
+\subsection{Diagrammes de Cas d'Utilisation}
+% ============================================================
+
+Afin de préserver la lisibilité, la modélisation des cas d'utilisation est
+scindée en deux diagrammes complémentaires : un premier centré sur les
+acteurs et les cas d'utilisation principaux, et un second détaillant les
+relations internes d'inclusion et d'extension, regroupées par domaine
+fonctionnel (résilience de la passerelle, détection d'anomalies, chaîne
+CI/CD).
+
+\subsubsection{Acteurs et cas d'utilisation principaux}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12cm]{ucd_principal.png}
+  \caption{Diagramme des cas d'utilisation -- acteurs et cas principaux}
+  \label{fig:ucd_principal}
+\end{figure}
+
+\subsubsection{Relations internes d'inclusion et d'extension}
+
+Le second diagramme détaille les relations \texttt{include} et
+\texttt{extend} entre les cas d'utilisation internes, notamment le fait
+que le cas d'utilisation « repli automatique » \'etend le cas
+« disjoncteur de circuit » (et non l'inverse), conformément au
+fonctionnement réel du mécanisme Resilience4j.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12cm]{ucd_internes.png}
+  \caption{Diagramme des cas d'utilisation -- relations internes}
+  \label{fig:ucd_internes}
+\end{figure}
+
+% ============================================================
+\subsection{Diagrammes de Séquence}
+% ============================================================
+
+\subsubsection{Séquence générale du système}
+
+La Figure~\ref{fig:seq_generale} illustre le scénario de bout en bout : un
+relevé de télémétrie est émis, traverse la passerelle, est publié sur
+Kafka, consommé et classifié par le service d'intelligence artificielle,
+persisté dans TimescaleDB, puis rendu visible dans les tableaux de bord
+Grafana.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13cm]{seq_generale.png}
+  \caption{Diagramme de séquence général du système}
+  \label{fig:seq_generale}
+\end{figure}
+
+\subsubsection{Séquence détaillée -- commande d'équipement}
+
+La Figure~\ref{fig:seq_detaillee} détaille le passage d'une commande
+d'équipement à travers le limiteur de débit puis le disjoncteur, avec les
+deux branches possibles : succès de l'appel, ou échec entraînant
+l'activation de la méthode de repli.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13cm]{seq_detaillee.png}
+  \caption{Diagramme de séquence détaillé de la commande d'équipement}
+  \label{fig:seq_detaillee}
+\end{figure}
+
+% ============================================================
+\subsection{Diagramme de Classes}
+% ============================================================
+
+Le diagramme de classes couvre les principales entités du système :
+\texttt{TelemetryReading}, \texttt{TelemetryService},
+\texttt{TelemetryController} côté service de télémétrie ; \texttt{Command},
+\texttt{CommandService}, \texttt{CommandController} côté service de
+commande d'équipement ; \texttt{RateLimiter} et \texttt{RateLimitFilter},
+\texttt{PlcProxyController} côté passerelle API ; et
+\texttt{KafkaConsumerService} / \texttt{AnomalyModel} ainsi que
+\texttt{SensorReadingRecord} (table de persistance) côté service
+d'intelligence artificielle.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13cm]{class_diagram.png}
+  \caption{Diagramme de classes de la plateforme CentraleGuard}
+  \label{fig:class_diagram}
+\end{figure}
+
+% ============================================================
+\section{Architecture technique retenue}
+% ============================================================
+
+L'architecture de CentraleGuard est structurée en cinq couches : la couche
+de simulation des équipements (services de télémétrie et de commande), la
+couche de routage et de résilience (passerelle API), la couche de
+messagerie événementielle (Apache Kafka), la couche d'intelligence
+artificielle et de persistance (service Python et TimescaleDB), et enfin
+la couche d'infrastructure transverse (découverte de services,
+configuration centralisée, CI/CD, supervision).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13cm]{Chapters/archi.jpg}
+  \caption{Architecture globale du système CentraleGuard}
+  \label{fig:architecture_globale}
+\end{figure}
+
+Le détail des choix technologiques associés à chaque couche, ainsi que les
+difficultés rencontrées lors de leur mise en \oe uvre, sont présentés dans
+le chapitre suivant, consacré à la réalisation du système.
+
+% ============================================================
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+% ============================================================
+
+Ce chapitre a permis de définir et de formaliser les aspects fonctionnels
+et techniques de la plateforme CentraleGuard. L'analyse des besoins a mis
+en évidence les exigences liées à la résilience de la chaîne de collecte,
+à la détection d'anomalies par apprentissage automatique et à
+l'automatisation du déploiement. Les modèles UML élaborés ont permis de
+représenter de manière structurée les fonctionnalités, les interactions et
+les entités du système. Le chapitre suivant est consacré à
+l'implémentation de la solution et à la présentation détaillée des
+technologies mises en \oe uvre.

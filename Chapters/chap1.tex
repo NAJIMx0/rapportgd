@@ -1,0 +1,241 @@
+% ============================================================
+%  Chapitre 1 : Contexte général
+% ============================================================
+
+\chapter{Contexte général}
+
+\vspace{0.5cm}
+\setlength{\parskip}{0.4cm}
+\setlength{\parindent}{0pt}
+
+% ============================================================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Ce chapitre présente le contexte général dans lequel s'inscrit le projet
+CentraleGuard. Il débute par une présentation de l'organisme d'accueil et du
+cadre industriel du stage, puis expose la problématique liée à la
+supervision des équipements industriels et à la maintenance prédictive.
+Sur cette base, la solution proposée est introduite à travers ses
+principaux objectifs, suivie d'un état de l'art des approches existantes en
+supervision et maintenance industrielle, d'une analyse comparative
+justifiant le positionnement de la solution retenue, et enfin de la
+méthodologie de travail adoptée.
+
+% ============================================================
+\section{Organisme d'accueil}
+
+\`A compléter : présentation de l'entreprise d'accueil (raison sociale,
+secteur d'activité, implantation, département d'accueil et organigramme).
+Cette section doit être renseignée avec les informations réelles de
+l'organisme dans lequel le stage a été réalisé.
+
+\begin{table}[H]
+  \centering
+  \caption{Fiche signalétique de l'organisme d'accueil}
+  \label{tab:fiche}
+  \renewcommand{\arraystretch}{2.2}
+  \setlength{\tabcolsep}{15pt}
+  \begin{tabular}{|p{6cm}|p{8cm}|}
+    \hline
+    \textbf{Raison sociale} & \`A compléter \\
+    \hline
+    \textbf{Secteur d'activité} & Industrie manufacturière / automobile \\
+    \hline
+    \textbf{Date de création} & \`A compléter \\
+    \hline
+    \textbf{Effectif} & \`A compléter \\
+    \hline
+    \textbf{Siège social} & \`A compléter, Tanger \\
+    \hline
+  \end{tabular}
+\end{table}
+
+% ============================================================
+\section{Présentation de la problématique}
+
+Dans un environnement de production industrielle, la surveillance continue
+des équipements critiques -- compresseurs, bras robotisés, presses -- est
+essentielle pour garantir la continuité de la production. La pratique la
+plus répandue reste la supervision par seuils fixes : une alarme se
+déclenche lorsqu'une mesure (température, vibration, pression, vitesse de
+rotation) dépasse une valeur prédéfinie.
+
+Cette approche présente plusieurs limites majeures. Premièrement, elle ne
+détecte une dérive qu'après le franchissement du seuil, sans anticipation
+possible sur une dégradation progressive. Deuxièmement, les seuils fixes ne
+s'adaptent pas aux conditions réelles d'exploitation (charge variable,
+usure progressive, environnement), ce qui entraîne soit des fausses alertes
+fréquentes, soit, à l'inverse, l'absence de détection de comportements
+anormaux qui restent sous le seuil mais s'écartent significativement du
+comportement habituel de la machine. Troisièmement, l'absence de
+centralisation et de résilience dans la chaîne de collecte des données rend
+le système vulnérable : la perte d'un service de collecte ou de traitement
+peut entraîner une interruption complète de la supervision.
+
+Ainsi, la problématique de ce projet peut être formulée comme suit :
+
+\textit{Comment concevoir une plateforme de supervision industrielle
+capable de détecter des anomalies de fonctionnement de manière proactive,
+en s'appuyant sur l'intelligence artificielle plutôt que sur des seuils
+fixes, tout en garantissant la résilience et la disponibilité de la chaîne
+de collecte et de traitement des données ?}
+
+% ============================================================
+\section{Solution proposée}
+
+La solution proposée, nommée \textbf{CentraleGuard}, est une plateforme
+cloud-native de supervision d'équipements industriels reposant sur une
+architecture microservices. Elle simule un parc d'équipements hétérogènes
+(compresseurs, bras robotisés, presses) et centralise la collecte, le
+transport, l'analyse et la persistance des données de fonctionnement.
+
+La plateforme repose sur les piliers de l'architecture cloud-native :
+des \textbf{microservices} indépendants (télémétrie, commande d'équipement,
+service d'intelligence artificielle), une \textbf{passerelle API} unique
+intégrant des mécanismes de résilience (limitation de débit, disjoncteur),
+une \textbf{messagerie événementielle} (Apache Kafka) découplant la
+collecte du traitement, un \textbf{service d'intelligence artificielle}
+appliquant un modèle de détection d'anomalies entraîné sur des données
+réelles, et une chaîne \textbf{CI/CD} automatisée assurant la construction,
+l'analyse de qualité et le déploiement continu de chaque composant.
+
+Le service de télémétrie simule en continu les relevés de capteurs des
+équipements (température, vibration, vitesse de rotation, pression). Ces
+relevés transitent par la passerelle API vers Apache Kafka, puis sont
+consommés par le service d'intelligence artificielle, qui applique un
+modèle \textit{Isolation Forest} entraîné sur des données de fonctionnement
+normal collectées en direct, avant de persister chaque relevé -- accompagné
+de son indicateur d'anomalie -- dans une base de données temporelle
+(TimescaleDB). Un second service simule la commande des équipements
+(démarrage, arrêt, réglage), avec un taux d'échec volontaire permettant de
+tester la robustesse de la chaîne face aux pannes.
+
+% ============================================================
+\section{Objectifs du projet}
+
+L'objectif principal de ce projet est de concevoir et de mettre en \oe uvre
+la plateforme \textbf{CentraleGuard}, une solution cloud-native reposant sur
+une architecture microservices, dédiée à la supervision d'équipements
+industriels et à la détection d'anomalies par intelligence artificielle.
+
+Plusieurs axes spécifiques ont été définis. Le premier concerne la mise en
+place d'une chaîne de collecte de données de capteurs résiliente, capable
+de continuer à fonctionner malgré la défaillance ponctuelle d'un composant
+aval. Le deuxième axe porte sur le remplacement d'une logique de détection
+par seuils fixes par un modèle de détection d'anomalies réellement entraîné
+sur des données, et non sur une simple règle statistique. Le troisième axe
+vise la mise en place de mécanismes de résilience explicites au niveau de
+la passerelle API : limitation de débit et disjoncteur avec repli
+automatique. Le quatrième axe consiste à automatiser intégralement le
+cycle de construction, d'analyse de qualité et de déploiement de chaque
+service via un pipeline CI/CD. Enfin, le cinquième axe concerne la mise en
+place d'une supervision opérationnelle de la plateforme elle-même, à
+travers des tableaux de bord de métriques temps réel.
+
+% ============================================================
+\section{État de l'art des solutions existantes}
+
+Plusieurs catégories d'approches existent pour la supervision et la
+maintenance des équipements industriels.
+
+La première catégorie regroupe les systèmes de supervision classiques par
+seuils fixes (SCADA traditionnels), largement répandus car simples à mettre
+en \oe uvre et peu coûteux, mais peu adaptatifs et sujets aux fausses
+alertes ou aux détections tardives.
+
+La deuxième catégorie correspond aux plateformes d'\textit{Industrial IoT}
+et de \textit{Condition Monitoring} du marché, qui centralisent les
+données de capteurs et proposent des tableaux de bord de supervision
+avancés. Elles offrent une bonne visibilité opérationnelle mais reposent
+souvent, elles aussi, sur des règles à seuils configurables plutôt que sur
+un apprentissage automatique réel, et impliquent des coûts de licence et
+d'intégration élevés.
+
+La troisième catégorie regroupe les solutions de maintenance prédictive
+intégrant du \textit{machine learning}, capables de détecter des dérives
+progressives et des comportements anormaux non couverts par des seuils
+fixes. Ces solutions sont les plus pertinentes au regard de la
+problématique du projet, mais restent généralement propriétaires, coûteuses
+et complexes à adapter à un contexte industriel spécifique.
+
+% ============================================================
+\section{Analyse critique et positionnement de la solution}
+
+\subsection{Analyse critique et tableau comparatif}
+
+Le Tableau~\ref{tab:comparatif} synthétise la comparaison entre les
+approches existantes et la solution CentraleGuard selon les critères jugés
+les plus déterminants pour le contexte du projet.
+
+\begin{table}[H]
+\centering
+\caption{Tableau comparatif des approches de supervision industrielle}
+\label{tab:comparatif}
+\renewcommand{\arraystretch}{2.2}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{5cm}|c|c|c|}
+\hline
+\textbf{Critère} & \textbf{Seuils fixes} & \textbf{IIoT standard} & \textbf{CentraleGuard} \\
+\hline
+Détection proactive des dérives & \textcolor{red}{\textbf{Non}} & \textcolor{orange}{\textbf{Partielle}} & \textbf{Oui} \\
+\hline
+Détection réellement basée ML & \textcolor{red}{\textbf{Non}} & \textcolor{orange}{\textbf{Partielle}} & \textbf{Oui} \\
+\hline
+Résilience de la chaîne de collecte & \textcolor{orange}{\textbf{Partielle}} & \textcolor{orange}{\textbf{Partielle}} & \textbf{Oui} \\
+\hline
+CI/CD automatisé & \textcolor{red}{\textbf{Non}} & \textcolor{orange}{\textbf{Partielle}} & \textbf{Oui} \\
+\hline
+Coût de déploiement & \textcolor{orange}{\textbf{Faible}} & \textcolor{red}{\textbf{Élevé}} & \textcolor{orange}{\textbf{Faible}} \\
+\hline
+Adaptabilité au contexte spécifique & \textcolor{red}{\textbf{Faible}} & \textcolor{orange}{\textbf{Moyenne}} & \textbf{Oui} \\
+\hline
+\end{tabular}
+\smallskip
+\footnotesize
+\textbf{Oui} : Fonctionnalité supportée \quad
+\textcolor{orange}{\textbf{Partielle}} : Support partiel \quad
+\textcolor{red}{\textbf{Non}} : Fonctionnalité non supportée
+\end{table}
+
+\subsection{Positionnement de notre solution}
+
+L'analyse des solutions existantes montre que les systèmes à seuils fixes
+manquent de capacité d'anticipation, tandis que les plateformes IIoT et de
+maintenance prédictive du marché impliquent des coûts et une complexité
+d'intégration élevés. CentraleGuard se positionne comme une solution
+légère, entièrement maîtrisée et open source, combinant une architecture
+microservices résiliente et une détection d'anomalies réellement fondée
+sur l'apprentissage automatique, adaptée à un contexte de démonstration et
+d'apprentissage technique approfondi.
+
+% ============================================================
+\section{Méthodologie de travail}
+
+Le projet a été mené selon une démarche itérative et incrémentale, chaque
+composant de l'architecture étant développé, testé et validé de bout en
+bout avant de passer au composant suivant : services de télémétrie et de
+commande d'équipement, passerelle API et mécanismes de résilience,
+messagerie événementielle, service d'intelligence artificielle,
+conteneurisation, chaîne CI/CD, puis supervision. Cette approche a permis
+de garantir à chaque étape une compréhension complète du fonctionnement du
+système avant d'ajouter un nouveau niveau de complexité, dans un contexte
+de stage à durée limitée.
+
+% ============================================================
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Ce chapitre a permis de présenter le cadre général du projet CentraleGuard
+ainsi que son environnement de réalisation. L'étude de la problématique de
+supervision industrielle a mis en évidence les limites des approches à
+seuils fixes, notamment en matière d'anticipation des défaillances et de
+résilience de la chaîne de collecte de données.
+
+Face à ces constats, une solution numérique fondée sur une architecture
+microservices résiliente et une détection d'anomalies par intelligence
+artificielle a été proposée. Le chapitre suivant sera consacré à l'analyse
+détaillée des besoins ainsi qu'à la conception fonctionnelle, technique et
+architecturale du système CentraleGuard.
+
+\setlength{\parskip}{0pt}

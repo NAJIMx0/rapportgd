@@ -1,0 +1,62 @@
+\chapter*{Conclusion Générale}
+\addcontentsline{toc}{chapter}{Conclusion Générale}
+
+\vspace{0.5cm}
+\setlength{\parskip}{0.45cm}
+\setlength{\parindent}{0pt}
+
+\section*{Conclusion}
+
+Ce projet de fin d'études a permis de concevoir et de développer
+\textbf{CentraleGuard}, une plateforme cloud-native de supervision
+d'équipements industriels intégrant une détection d'anomalies par
+intelligence artificielle. L'objectif principal consistait à remplacer une
+logique de supervision par seuils fixes par une approche proactive fondée
+sur l'apprentissage automatique, tout en garantissant la résilience de la
+chaîne de collecte et de traitement des données à travers une architecture
+microservices.
+
+La réalisation de ce projet a mobilisé l'ensemble des compétences acquises
+au cours de la formation, depuis l'analyse des besoins jusqu'à la
+conception, le développement, la conteneurisation et le déploiement
+automatisé de la solution. Le choix d'une architecture microservices,
+associée à des mécanismes explicites de résilience (limiteur de débit,
+disjoncteur), à une messagerie événementielle (Apache Kafka) et à un
+modèle de détection d'anomalies réellement entraîné (Isolation Forest), a
+permis de concevoir une plateforme modulaire et robuste.
+
+Au-delà des aspects techniques, ce projet a constitué une expérience
+particulièrement formatrice, tant sur le plan de l'architecture logicielle
+distribuée que sur celui du DevOps (conteneurisation, intégration et
+déploiement continus, supervision). La résolution méthodique des
+difficultés rencontrées -- notamment liées à la conteneurisation, au
+réseau et à l'orchestration -- a permis d'approfondir une compréhension
+concrète du fonctionnement réel de ces technologies, au-delà de leur seule
+utilisation en surface.
+
+\section*{Perspectives}
+
+Plusieurs axes d'amélioration peuvent être envisagés afin d'enrichir la
+plateforme CentraleGuard.
+
+Une première perspective concerne le déploiement de la plateforme sur
+\textbf{Kubernetes}, en remplacement de l'orchestration actuelle par
+Docker Compose, afin de bénéficier de capacités natives de mise à
+l'échelle automatique, d'auto-réparation et de déploiement progressif.
+
+Une deuxième perspective porte sur l'adoption d'une démarche
+\textbf{GitOps} (par exemple via ArgoCD), permettant de synchroniser
+automatiquement l'état déployé de la plateforme avec sa description
+déclarative versionnée.
+
+Une troisième perspective concerne l'introduction d'un \textbf{maillage de
+services} (\textit{service mesh}, par exemple Istio), afin d'externaliser
+davantage les préoccupations de résilience, d'observabilité et de sécurité
+inter-services hors du code applicatif.
+
+Enfin, l'amélioration de la couverture de tests unitaires et
+d'intégration, ainsi que l'enrichissement du modèle de détection
+d'anomalies (prise en compte de plusieurs types d'équipements, ré-
+entraînement périodique automatisé), constituent des axes d'évolution
+pertinents pour renforcer la robustesse et la valeur opérationnelle de la
+plateforme.

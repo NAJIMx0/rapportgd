@@ -1,0 +1,58 @@
+\documentclass{rapportPFE}
+\setcounter{secnumdepth}{5}
+\setcounter{tocdepth}{5}
+
+\usepackage{enumitem}
+\usepackage{parskip}
+
+\setlist[itemize]{label=$\bullet$}
+
+\begin{document}
+
+%----------- Informations du rapport ---------
+
+\titre{CentraleGuard : plateforme cloud-native de supervision industrielle et de maintenance prédictive par IA}
+\etablissement{\'Ecole Marocaine des Sciences de l'Ing\'enieur (\'EMSI) -- Tanger}
+\filiere{Génie Logiciel}
+\enseignant{\`A compléter}
+\encadrants{\`A compléter (encadrant académique)\\ \`A compléter (encadrant entreprise)}
+\eleves{Najim \`A compléter}
+\organisme{\`A compléter -- Description de l'entreprise à insérer}
+
+%----------- Initialisation -------------------
+
+\fairemarges
+\fairepagedegarde
+\clearpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+
+%--------------les premiers pages--------------
+\include{Chapters/dedication}
+\include{Chapters/acknowledgements}
+\include{Chapters/resume}
+\include{Chapters/abstract}
+\include{Chapters/acronyms}
+
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\clearpage
+\tabledematieres
+
+\pagenumbering{arabic}
+
+\include{Chapters/introduction}
+
+%------------ Corps du rapport ----------------
+\include{Chapters/chap1}
+\include{Chapters/chap2}
+\include{Chapters/chap3}
+
+\include{Chapters/conclusion_generale}
+
+%------------------- BIBLIOGRAPHIE -------------------
+\include{Chapters/bibliographie}
+
+\end{document}

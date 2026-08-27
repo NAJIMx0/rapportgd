@@ -1,0 +1,316 @@
+% ============================================================
+%  Chapitre 3 : Réalisation
+% ============================================================
+\chapter{Réalisation}
+
+\vspace{0.5cm}
+\setlength{\parskip}{0.4cm}
+\setlength{\parindent}{0pt}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Ce chapitre présente la réalisation du système CentraleGuard ainsi que les
+principaux choix techniques ayant guidé son développement. Il décrit
+l'environnement de développement, les technologies retenues pour chaque
+composant, l'architecture de déploiement, les mécanismes de résilience
+implémentés, la chaîne de traitement Kafka/IA, le pipeline CI/CD, la
+supervision de la plateforme, ainsi que les principales difficultés
+rencontrées et les solutions apportées.
+
+% ============================================================
+\section{Environnement et Choix Technologiques}
+% ============================================================
+
+\subsection{Environnement de développement}
+
+Le développement de CentraleGuard a mobilisé plusieurs outils couvrant le
+développement, la conteneurisation, la gestion de versions et les tests :
+Visual Studio Code / IntelliJ pour l'édition et le débogage du code,
+Docker Desktop pour la conteneurisation locale, Git pour le suivi des
+versions, et Postman pour la validation manuelle des API REST exposées par
+les microservices.
+
+\subsection{Technologies Backend}
+
+\subsubsection*{Spring Boot}
+\textbf{Spring Boot} est utilisé pour les trois services Java de la
+plateforme : le service de télémétrie (\texttt{telemetry-service}, port
+8999), le service de commande d'équipement (\texttt{plc-command-service},
+port 8998, avec un taux d'échec simulé d'environ 30\%), et la passerelle
+API (\texttt{api-gateway}, port 8997). Ce choix repose sur la robustesse
+du framework, son intégration native avec Apache Kafka et son écosystème
+de résilience (Resilience4j).
+
+\subsubsection*{Python / FastAPI / scikit-learn}
+Le service d'intelligence artificielle (\texttt{ai-service}) est développé
+en \textbf{Python 3.13}, structuré selon les conventions FastAPI, et
+s'appuie sur \texttt{kafka-python} pour la consommation des messages et
+sur \textbf{scikit-learn} pour l'entraînement et l'application du modèle
+de détection d'anomalies.
+
+\subsection{Infrastructure et Résilience}
+
+\subsubsection*{Spring Cloud Gateway (variante WebMVC)}
+La passerelle API repose sur \texttt{spring-cloud-starter-\allowbreak
+gateway-server-webmvc}. Ce choix résulte d'une clarification technique
+importante : la variante réactive classique
+(\texttt{spring-cloud-starter-gateway}) n'existe pas comme artefact valide
+dans la version de Spring Cloud utilisée ; la configuration des routes
+pour la variante WebMVC utilisée s'effectue sous la clé
+\texttt{spring.cloud.gateway.server.webmvc.routes}.
+
+\subsubsection*{Apache Kafka (mode KRaft)}
+La communication asynchrone entre les services de collecte et le service
+d'intelligence artificielle repose sur \textbf{Apache Kafka}, déployé en
+mode \textbf{KRaft} (sans ZooKeeper), sur le topic \texttt{sensor-readings}.
+
+\subsubsection*{TimescaleDB}
+\textbf{TimescaleDB} (extension PostgreSQL orientée séries temporelles)
+assure la persistance des relevés de capteurs et de leur indicateur
+d'anomalie, dans la table \texttt{sensor\_readings}.
+
+\subsubsection*{Eureka et Config Server}
+La découverte de services est assurée par \textbf{Eureka}
+(\texttt{discovery-service}, port 8761), et la configuration centralisée
+par \textbf{Spring Cloud Config Server} (\texttt{config-server}, port
+8888).
+
+\subsection{Infrastructure DevOps}
+
+\subsubsection*{Docker}
+L'ensemble des services est conteneurisé : \texttt{Dockerfile} multi-étage
+pour les services Java, \texttt{Dockerfile} simple étage pour le service
+Python, orchestrés via un unique \texttt{docker-compose.yml} sur un réseau
+Docker dédié.
+
+\subsubsection*{Jenkins et SonarQube}
+\textbf{Jenkins} (port 8080) pilote le pipeline CI/CD : récupération du
+code source, déploiement via Docker Compose, puis analyse de qualité via
+\textbf{SonarQube} (port 9000).
+
+\subsubsection*{Prometheus et Grafana}
+\textbf{Prometheus} (port 9090) collecte les métriques exposées par les
+services, et \textbf{Grafana} (port 3000) les restitue sous forme de
+tableaux de bord.
+
+% ============================================================
+\section{Architecture Technique et Déploiement}
+% ============================================================
+
+\subsection{Vue d'ensemble}
+
+La chaîne de traitement de CentraleGuard s'articule comme suit : les
+services de télémétrie et de commande d'équipement génèrent et exposent
+les données de capteurs et les résultats de commande ; ces flux transitent
+par la passerelle API (Sentinel-Gateway), qui applique un limiteur de
+débit et un disjoncteur ; les relevés validés sont publiés sur Apache
+Kafka ; le service d'intelligence artificielle les consomme, les classifie
+et les persiste dans TimescaleDB ; enfin, Prometheus et Grafana exposent
+l'état de santé et les métriques métier de l'ensemble de la chaîne.
+
+\begin{figure}[H]
+  \centering
+  \ph{13cm}{8cm}{Architecture globale du système\\ (voir Chapters/archi.jpg)}
+  \caption{Architecture globale du système CentraleGuard}
+  \label{fig:archi_globale_realisation}
+\end{figure}
+
+\subsection{Résilience de la passerelle API}
+
+\subsubsection*{Limiteur de débit}
+Le limiteur de débit (\texttt{RateLimiter.java} et
+\texttt{RateLimitFilter.java}) implémente un algorithme à seau de jetons
+fait maison, de capacité 5, avec un jeton régénéré toutes les deux
+secondes via \texttt{@Scheduled(fixedRate=2000)}. Un bloc
+\texttt{synchronized} protège l'accès concurrent au compteur de jetons. Le
+filtre identifie le client par son adresse IP et renvoie un code HTTP 429
+en l'absence de jeton disponible. Son fonctionnement a été validé
+manuellement par des tests de charge répétés via Postman.
+
+\subsubsection*{Disjoncteur de circuit (circuit breaker)}
+Le disjoncteur \textbf{Resilience4j} protège les appels vers le service de
+commande d'équipement, avec la configuration suivante : seuil de taux
+d'échec de 50\%, fenêtre glissante de 5 appels, minimum de 5 appels avant
+évaluation, et durée d'ouverture de 10 secondes. Il est implémenté via un
+contrôleur dédié (\texttt{PlcProxyController}) utilisant
+\texttt{RestTemplate} et les annotations
+\texttt{@CircuitBreaker(name="plcCommand", fallbackMethod="fallback")}. Ce
+choix d'une implémentation par contrôleur, plutôt que par routage YAML
+pur, a été nécessaire car le routage déclaratif ne permet pas d'attacher
+un disjoncteur à une route. Son bon fonctionnement a été confirmé via les
+métriques Prometheus \texttt{resilience4j\_circuitbreaker\_*}.
+
+\subsection{Chaîne Kafka et détection d'anomalies}
+
+Le service de télémétrie publie chaque relevé sur le topic
+\texttt{sensor-readings} via un producteur Kafka configuré avec un
+sérialiseur JSON. Le service d'intelligence artificielle consomme ce flux
+et applique un modèle \textbf{Isolation Forest} (\texttt{scikit-learn}),
+entraîné au préalable sur un jeu de données collecté en direct depuis
+Kafka (cible de 5000 relevés), filtré afin d'exclure les pics de valeurs
+injectés volontairement pour les tests, de manière à n'apprendre que sur
+des exemples de fonctionnement réellement normal. Ce choix a fait suite à
+une première approche par z-score, écartée car elle ne constitue pas une
+détection fondée sur l'apprentissage automatique mais une simple règle
+statistique.
+
+Chaque relevé, accompagné de son indicateur d'anomalie, est ensuite inséré
+dans la table \texttt{sensor\_readings} de TimescaleDB (identifiant,
+identifiant de machine, température, vibration, vitesse de rotation,
+pression, indicateur d'anomalie, horodatage).
+
+\subsection{Pipeline CI/CD}
+
+Le pipeline Jenkins exécute trois étapes principales, dans un ordre
+délibérément choisi afin de garantir que l'ensemble des conteneurs --
+notamment SonarQube -- soit opérationnel avant le lancement de l'analyse :
+
+\begin{enumerate}
+  \item récupération du code source depuis le dépôt Git ;
+  \item déploiement de l'ensemble des services via
+  \texttt{docker-compose up --build -d} ;
+  \item attente active de la disponibilité de SonarQube (interrogation
+  périodique de son point de contrôle d'état), suivie du déclenchement de
+  l'analyse de qualité du code via le plugin Maven Sonar.
+\end{enumerate}
+
+\begin{figure}[H]
+\begin{verbatim}
+pipeline {
+    agent any
+    tools { maven 'Maven3' }
+    environment { SONAR_TOKEN = credentials('sonar-token') }
+    stages {
+        stage('Checkout') {
+            git branch: 'main', url: 'https://github.com/<org>/CentraleGuard.git'
+        }
+        stage('Deploy with Docker Compose') {
+            sh 'docker-compose up --build -d'
+        }
+        stage('Wait for SonarQube') {
+            sh '''
+                until curl -s http://sonarqube:9000/api/system/status \
+                    | grep -q "\\"status\\":\\"UP\\""; do
+                    sleep 5
+                done
+            '''
+        }
+        stage('SonarQube Analysis') {
+            dir('api-gateway') {
+                sh '''mvn clean verify \
+                    org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                    -Dsonar.projectKey=centraleguard-gateway \
+                    -Dsonar.host.url=http://sonarqube:9000 \
+                    -Dsonar.token=$SONAR_TOKEN'''
+            }
+        }
+    }
+}
+\end{verbatim}
+\caption{Structure conceptuelle du \texttt{Jenkinsfile} de CentraleGuard}
+\label{fig:jenkinsfile}
+\end{figure}
+
+L'analyse de qualité du service \texttt{centraleguard-gateway} a été
+validée avec succès sur SonarQube au terme du projet.
+
+\subsection{Supervision (Prometheus / Grafana)}
+
+Le tableau de bord « CentraleGuard Overview » regroupe trois indicateurs
+principaux, confirmés fonctionnels avec des données réelles :
+
+\begin{enumerate}
+  \item \textbf{Trafic entrant} : requête Prometheus
+  \texttt{rate(http\_server\_requests\_seconds\_count\{job="api-gateway"\}[1m])} ;
+  \item \textbf{État du disjoncteur} : requête Prometheus
+  \texttt{resilience4j\_circuitbreaker\_state\{name="plcCommand"\}} ;
+  \item \textbf{Nombre d'anomalies détectées} : requête SQL sur
+  TimescaleDB agrégeant, par intervalle d'une minute, le nombre de relevés
+  marqués comme anormaux.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \ph{13cm}{7cm}{Tableau de bord Grafana --\\ CentraleGuard Overview}
+  \caption{Tableau de bord de supervision de la plateforme}
+  \label{fig:grafana_dashboard}
+\end{figure}
+
+% ============================================================
+\section{Difficultés rencontrées et solutions apportées}
+% ============================================================
+
+La mise en \oe uvre de CentraleGuard a soulevé plusieurs difficultés
+techniques, dont les principales sont résumées ci-dessous.
+
+\textbf{Résolution des noms de service en environnement conteneurisé.}
+Une confusion récurrente entre \texttt{localhost} et le nom du conteneur a
+provoqué, à deux reprises, une rupture silencieuse de la communication
+entre les services (Kafka, base de données) une fois déployés dans Docker.
+La correction a consisté à externaliser systématiquement les adresses de
+connexion dans la configuration (variables d'environnement / propriétés
+Spring), plutôt que de les coder en dur dans le code source.
+
+\textbf{Persistance des données lors du redéploiement.} L'absence
+initiale d'un volume Docker nommé pour TimescaleDB entraînait la perte des
+données à chaque recréation des conteneurs. Un volume persistant dédié a
+été ajouté pour résoudre ce problème.
+
+\textbf{Intégration de Jenkins avec Docker.} L'exécution de commandes
+Docker depuis l'intérieur d'un conteneur Jenkins a nécessité le montage du
+socket Docker de l'hôte, l'exécution de Jenkins avec les droits
+nécessaires, ainsi que l'installation de l'outil Docker Compose à
+l'intérieur du conteneur Jenkins.
+
+\textbf{Isolation réseau entre Jenkins et SonarQube.} Un conteneur Jenkins
+démarré indépendamment du reste de la plateforme se trouvait sur un réseau
+Docker distinct de celui des autres services, empêchant toute
+communication avec SonarQube. Le rattachement explicite de Jenkins au
+réseau partagé de la plateforme a résolu ce problème.
+
+\textbf{Conflits de déploiement concurrents.} Le lancement simultané de
+\texttt{docker-compose up} en local et via Jenkins provoquait des
+conflits de noms de conteneurs. La solution retenue a consisté à confier
+exclusivement le déploiement à Jenkins une fois le pipeline opérationnel.
+
+\textbf{Exposition des métriques.} L'absence de certaines dépendances
+(exportateur Prometheus pour Spring Actuator, module de métriques
+Resilience4j) empêchait initialement l'exposition correcte des métriques
+techniques ; l'ajout des dépendances requises a résolu ce point.
+
+Ces incidents, bien que ponctuellement bloquants, ont permis d'approfondir
+la compréhension du fonctionnement réel des mécanismes de conteneurisation,
+de réseau et d'orchestration mis en \oe uvre dans le projet.
+
+% ============================================================
+\section{Résultats}
+% ============================================================
+
+Au terme du projet, l'ensemble de la chaîne CentraleGuard fonctionne de
+bout en bout : génération des relevés de capteurs, transit résilient via
+la passerelle API, publication sur Kafka, classification par le modèle
+Isolation Forest, persistance dans TimescaleDB, et restitution des
+indicateurs dans les tableaux de bord Grafana. Le pipeline CI/CD Jenkins
+exécute avec succès les étapes de récupération du code, de déploiement et
+d'analyse de qualité SonarQube.
+
+\begin{figure}[H]
+  \centering
+  \ph{13cm}{6cm}{Conteneurs Docker de la plateforme\\ en cours d'exécution}
+  \caption{Conteneurs Docker de CentraleGuard en cours d'exécution}
+  \label{fig:docker_running}
+\end{figure}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Ce chapitre a présenté la réalisation du système CentraleGuard, depuis les
+choix technologiques adoptés jusqu'à la mise en \oe uvre des mécanismes de
+résilience, de la chaîne de détection d'anomalies et du pipeline CI/CD. Les
+difficultés rencontrées, notamment liées à la conteneurisation et à
+l'orchestration des services, ont été surmontées et documentées, et ont
+constitué une part importante de l'apprentissage technique du projet.
+Cette réalisation valide les choix architecturaux effectués tout au long
+du développement et ouvre la voie aux perspectives d'évolution présentées
+en conclusion générale.
